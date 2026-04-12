@@ -1,4 +1,4 @@
-import { Box, Group, Paper, SegmentedControl, UnstyledButton } from '@mantine/core'
+import { Box, Group, Paper, SegmentedControl, Tooltip, UnstyledButton } from '@mantine/core'
 
 function BasketGlyph({ kind, active }) {
   const lineColor = active ? '#6c75ff' : 'rgba(84, 78, 71, 0.72)'
@@ -42,6 +42,30 @@ function OptionTile({ option, isActive, onClick }) {
   const isRingSize = option.uiType === 'ring-size'
 
   return (
+    <Tooltip
+      label={option.label}
+      position="top"
+      withArrow
+      arrowSize={6}
+      offset={8}
+      styles={{
+        tooltip: {
+          background: 'rgba(20,18,15,0.78)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          color: '#fff',
+          fontSize: 12,
+          fontWeight: 500,
+          borderRadius: 8,
+          padding: '4px 10px',
+          border: '1px solid rgba(255,255,255,0.1)',
+        },
+        arrow: {
+          background: 'rgba(20,18,15,0.78)',
+          border: '1px solid rgba(255,255,255,0.1)',
+        },
+      }}
+    >
     <UnstyledButton
       onClick={onClick}
       aria-label={option.label}
@@ -58,13 +82,13 @@ function OptionTile({ option, isActive, onClick }) {
           display: 'grid',
           placeItems: 'center',
           border: `2px solid ${isActive ? '#6c75ff' : 'rgba(50,50,50,0.08)'}`,
-          background: isSwatch
+          background: isSwatch && option.swatchImage
+            ? `url(${option.swatchImage}) center/cover no-repeat`
+            : isSwatch
             ? option.swatchBackground ?? `radial-gradient(circle at 30% 26%, rgba(255,255,255,0.92), ${option.color})`
-            : isBasket || isRingSize
-              ? '#ffffff'
-              : isActive
-              ? 'linear-gradient(180deg, #ffffff, #f1efeb)'
-              : 'linear-gradient(180deg, #fbfaf8, #efebe6)',
+            : 'rgba(255,255,255,0.28)',
+          backdropFilter: isSwatch ? undefined : 'blur(10px)',
+          WebkitBackdropFilter: isSwatch ? undefined : 'blur(10px)',
           boxShadow: isActive
             ? '0 0 0 3px rgba(108,117,255,0.14), 0 10px 26px rgba(31,31,31,0.12)'
             : '0 8px 22px rgba(31,31,31,0.08)',
@@ -87,6 +111,7 @@ function OptionTile({ option, isActive, onClick }) {
         ) : null}
       </Box>
     </UnstyledButton>
+    </Tooltip>
   )
 }
 
@@ -103,11 +128,12 @@ export function BottomStepStrip({ sections, activeSection, onSectionChange, opti
         radius="xl"
         px="lg"
         py="sm"
-        shadow="xs"
         style={{
-          background: 'rgba(255,255,255,0.82)',
-          backdropFilter: 'blur(14px)',
-          border: '1px solid rgba(25,25,25,0.05)',
+          background: 'rgba(255,255,255,0.12)',
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+          border: '1px solid rgba(255,255,255,0.35)',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)',
         }}
       >
         <Group gap={18} justify="center" wrap="nowrap">
@@ -125,11 +151,12 @@ export function BottomStepStrip({ sections, activeSection, onSectionChange, opti
       <Paper
         radius="xl"
         p={6}
-        shadow="xs"
         style={{
-          background: 'rgba(255,255,255,0.88)',
-          backdropFilter: 'blur(14px)',
-          border: '1px solid rgba(25,25,25,0.05)',
+          background: 'rgba(255,255,255,0.12)',
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+          border: '1px solid rgba(255,255,255,0.35)',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)',
         }}
       >
         <SegmentedControl
@@ -141,12 +168,13 @@ export function BottomStepStrip({ sections, activeSection, onSectionChange, opti
           styles={{
             root: { background: 'transparent' },
             indicator: {
-              background: 'linear-gradient(180deg, #ffffff 0%, #f0ede8 100%)',
-              border: '1px solid rgba(30,30,30,0.06)',
-              boxShadow: '0 10px 18px rgba(35,35,35,0.08)',
+              background: 'rgba(255,255,255,0.55)',
+              border: '1px solid rgba(255,255,255,0.6)',
+              boxShadow: '0 2px 12px rgba(35,35,35,0.10)',
+              backdropFilter: 'blur(8px)',
             },
             label: {
-              color: '#6a645e',
+              color: 'rgba(30,26,22,0.72)',
               fontSize: 13,
               paddingInline: 20,
               paddingBlock: 8,

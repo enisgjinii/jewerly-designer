@@ -1,6 +1,6 @@
 export const MATERIALS = [
-  { id: 'gold', label: '18K Gold', color: '#D4AF37', price: 400 },
-  { id: 'silver', label: 'Sterling Silver', color: '#C0C0C0', price: 180 },
+  { id: 'yellow-gold', label: 'Yellow Gold', color: '#D4AF37', price: 400 },
+  { id: 'white-gold', label: 'White Gold', color: '#C0C0C0', price: 380 },
   { id: 'rose-gold', label: 'Rose Gold', color: '#B76E79', price: 360 },
   { id: 'platinum', label: 'Platinum', color: '#E5E4E2', price: 520 },
 ]
@@ -33,10 +33,11 @@ export const STYLES = [
 
 export const DEFAULT_CONFIG = {
   variant: 'ring',
-  material: 'silver',
+  material: 'white-gold',
   stone: 'diamond',
   size: 6,
   finish: 'mirror',
   engraving: '',
   style: 'classic',
+  band: 'solitaire',
 }

@@ -2,56 +2,33 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import {
   ActionIcon,
   Box,
-  Button,
-  Divider,
-  Drawer,
-  Group,
-  Paper,
   Stack,
   Tooltip,
-  Text,
-  Title,
 } from '@mantine/core'
 import {
   IconCamera,
-  IconDeviceFloppy,
   IconFocus2,
   IconMaximize,
   IconRefresh,
-  IconSettings,
   IconShare3,
 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
-import { ControlPanel } from './components/ControlPanel'
 import { BottomStepStrip } from './components/BottomStepStrip'
 import { useConfigurator } from './hooks/useConfigurator'
-import { MATERIALS, STONES, VARIANTS } from './data/configOptions'
-import { formatCurrency } from './utils/pricing'
+import { MATERIALS, STONES } from './data/configOptions'
 
 const PlayCanvasViewer = lazy(() =>
   import('./components/PlayCanvasViewer').then((module) => ({ default: module.PlayCanvasViewer })),
 )
 
 function App() {
-  const { config, price, updateConfig, resetConfig, saveConfig, shareConfig } = useConfigurator()
+  const { config, updateConfig, resetConfig, shareConfig } = useConfigurator()
   const viewerRef = useRef(null)
 
-  const [tab, setTab] = useState('design')
-  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('metal')
 
-  const selectedVariant = useMemo(
-    () => VARIANTS.find((item) => item.id === config.variant),
-    [config.variant],
-  )
-  const selectedMaterial = useMemo(
-    () => MATERIALS.find((item) => item.id === config.material),
-    [config.material],
-  )
-  const selectedStone = useMemo(() => STONES.find((item) => item.id === config.stone), [config.stone])
-
   const featuredMaterials = useMemo(
-    () => MATERIALS.filter((item) => ['silver', 'gold', 'rose-gold'].includes(item.id)),
+    () => MATERIALS.filter((item) => ['white-gold', 'yellow-gold', 'rose-gold'].includes(item.id)),
     [],
   )
 
@@ -78,12 +55,12 @@ function App() {
         options: featuredMaterials.map((item) => ({
           ...item,
           uiType: 'swatch',
-          swatchBackground:
-            item.id === 'silver'
-              ? 'radial-gradient(circle at 30% 26%, #ffffff, #c8c9ce 68%, #f5f5f6 100%)'
-              : item.id === 'gold'
-                ? 'radial-gradient(circle at 30% 26%, #fff8d5, #d4af37 68%, #f0d98e 100%)'
-                : 'radial-gradient(circle at 30% 26%, #f8e3de, #b76e79 68%, #d5a3a7 100%)',
+          swatchImage:
+            item.id === 'white-gold'
+              ? '/Metal/Metal%20White%20Gold%20Polished.png'
+              : item.id === 'yellow-gold'
+                ? '/Metal/Metal%20Gold%20Polished.png'
+                : '/Metal/Metal%20Rose%20Gold%20Polished.png',
         })),
       },
       {
@@ -106,30 +83,26 @@ function App() {
         label: 'Basket',
         key: 'style',
         options: [
-          { id: 'classic', label: 'Solitaire', uiType: 'basket', iconKind: 'classic' },
-          { id: 'halo', label: 'Halo', uiType: 'basket', iconKind: 'halo' },
-          { id: 'vintage', label: 'Pear', uiType: 'basket', iconKind: 'pear' },
+          { id: 'classic', label: 'Solitaire', uiType: 'swatch', swatchImage: '/Basket/Solitiar.png' },
+          { id: 'halo', label: 'Halo', uiType: 'swatch', swatchImage: '/Basket/Cushion.png' },
+          { id: 'vintage', label: 'Pear', uiType: 'swatch', swatchImage: '/Basket/Pear.png' },
         ],
       },
       {
         id: 'ring',
         label: 'Ring',
-        key: 'size',
-        options: [5, 6, 7, 8, 9].map((size) => ({
-          id: size,
-          label: `US ${size}`,
-          uiType: 'ring-size',
-          ringScale: 0.45 + (size - 5) * 0.12,
-        })),
+        key: 'band',
+        options: [
+          { id: 'solitaire', label: 'Solitaire', uiType: 'swatch', swatchImage: '/Ring/Soli.png' },
+          { id: 'alliance', label: 'Alliance', uiType: 'swatch', swatchImage: '/Ring/Alliance.png' },
+          { id: 'baguette', label: 'Baguette', uiType: 'swatch', swatchImage: '/Ring/Baguette.png' },
+          { id: 'pave', label: 'Pavé', uiType: 'swatch', swatchImage: '/Ring/Pave.png' },
+          { id: 'pave-side', label: 'Pavé Side', uiType: 'swatch', swatchImage: '/Ring/Pave%202.png' },
+        ],
       },
     ],
     [featuredMaterials, featuredStones],
   )
-
-  const onSave = () => {
-    saveConfig()
-    showToast('Configuration saved to this device.', 'gold')
-  }
 
   const onReset = () => {
     resetConfig()
@@ -182,11 +155,6 @@ function App() {
             transform: 'translateY(-50%)',
           }}
         >
-          <Tooltip label="Advanced options" position="left">
-            <ActionIcon onClick={() => setAdvancedOpen(true)} size="lg" variant="subtle" color="gray">
-              <IconSettings size={20} stroke={1.7} />
-            </ActionIcon>
-          </Tooltip>
           <Tooltip label="Reset design" position="left">
             <ActionIcon onClick={onReset} size="lg" variant="subtle" color="gray">
               <IconRefresh size={20} stroke={1.7} />
@@ -233,66 +201,6 @@ function App() {
           />
         </Box>
       </Box>
-
-      <Drawer
-        position="right"
-        opened={advancedOpen}
-        onClose={() => setAdvancedOpen(false)}
-        size="md"
-        padding="md"
-        title={<Text fw={700}>Advanced Customization</Text>}
-        styles={{
-          content: { background: '#faf8f4' },
-          header: { background: 'transparent', color: '#201d1a' },
-          title: { color: '#201d1a' },
-          close: { color: '#201d1a' },
-          body: { paddingTop: 4 },
-        }}
-      >
-        <Stack gap="md" p="xs">
-          <ControlPanel tab={tab} onTabChange={setTab} config={config} onChange={updateConfig} />
-
-          <Paper
-            p="lg"
-            style={{
-              border: '1px solid rgba(212,175,55,.18)',
-              background: 'rgba(255,255,255,0.78)',
-              color: '#201d1a',
-            }}
-          >
-            <Text size="sm" c="rgba(32,29,26,0.58)">
-              {selectedVariant?.label} · {selectedMaterial?.label} · {selectedStone?.label}
-            </Text>
-            <Divider my="sm" color="rgba(32,29,26,0.08)" />
-            <Group justify="space-between">
-              <Text c="rgba(32,29,26,0.58)">Subtotal</Text>
-              <Text>{formatCurrency(price.subtotal)}</Text>
-            </Group>
-            <Group justify="space-between" mt="xs">
-              <Text c="rgba(32,29,26,0.58)">Finish Factor</Text>
-              <Text>× {price.finishMultiplier.toFixed(2)}</Text>
-            </Group>
-            <Group justify="space-between" mt="sm">
-              <Title order={4}>Total</Title>
-              <Title order={4} c="var(--mantine-color-gold-4)">
-                {formatCurrency(price.total)}
-              </Title>
-            </Group>
-          </Paper>
-
-          <Group gap="sm">
-            <Button leftSection={<IconDeviceFloppy size={16} />} variant="gradient" onClick={onSave}>
-              Save
-            </Button>
-            <Button leftSection={<IconRefresh size={16} />} variant="light" color="gold" onClick={onReset}>
-              Reset
-            </Button>
-            <Button leftSection={<IconShare3 size={16} />} variant="light" color="stone" onClick={onShare}>
-              Share
-            </Button>
-          </Group>
-        </Stack>
-      </Drawer>
     </Box>
   )
 }

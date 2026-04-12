@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -21,9 +21,9 @@ const BASKET_STYLE_MAP = {
 }
 
 const MATERIAL_SWATCHES = {
-  silver: '#d9dde3',
+  'white-gold': '#d9dde3',
   platinum: '#e4e8ef',
-  gold: '#d8b471',
+  'yellow-gold': '#d8b471',
   'rose-gold': '#cb9c92',
 }
 
@@ -142,6 +142,7 @@ export const PlayCanvasViewer = forwardRef(function PlayCanvasViewer(
 ) {
   const mountRef = useRef(null)
   const initialStyleRef = useRef(config.style)
+  const [dimmed, setDimmed] = useState(false)
   const sceneRef = useRef({
     renderer: null,
     scene: null,
@@ -156,6 +157,7 @@ export const PlayCanvasViewer = forwardRef(function PlayCanvasViewer(
     accentStoneMeshes: [],
     centerStoneMeshes: [],
     basketGroups: {},
+    ringGroups: {},
     focus: {
       product: new THREE.Vector3(),
       centerStone: new THREE.Vector3(),
@@ -398,6 +400,7 @@ export const PlayCanvasViewer = forwardRef(function PlayCanvasViewer(
           accentStoneMeshes,
           centerStoneMeshes,
           basketGroups,
+          ringGroups,
           focus: {
             product: new THREE.Vector3(
               finalCenter.x,
@@ -470,61 +473,91 @@ export const PlayCanvasViewer = forwardRef(function PlayCanvasViewer(
   }, [onLoadingChange, onLoadingProgress, onProgress, onReady])
 
   useEffect(() => {
-    const {
-      camera,
-      controls,
-      productModel,
-      basketGroups,
-      materials,
-      metalMeshes,
-      accentStoneMeshes,
-      centerStoneMeshes,
-      baseScale,
-    } =
-      sceneRef.current
+    const snap = sceneRef.current
+    if (!snap.productModel) return
 
-    if (!productModel) return
+    setDimmed(true)
 
-    const metalHex = MATERIAL_SWATCHES[config.material] || MATERIAL_SWATCHES.gold
-    const centerStoneHex = STONE_SWATCHES[config.stone] || STONE_SWATCHES.diamond
+    const timer = setTimeout(() => {
+      const {
+        camera,
+        productModel,
+        basketGroups,
+        ringGroups,
+        materials,
+        metalMeshes,
+        accentStoneMeshes,
+        centerStoneMeshes,
+        baseScale,
+      } = sceneRef.current
 
-    materials.metal?.dispose?.()
-    materials.accent?.dispose?.()
-    materials.center?.dispose?.()
+      if (!productModel) { setDimmed(false); return }
 
-    materials.metal = createMetalMaterial(metalHex)
-    materials.accent = createStoneMaterial('#ffffff', true)
-    materials.center = createStoneMaterial(centerStoneHex, false)
+      const metalHex = MATERIAL_SWATCHES[config.material] || MATERIAL_SWATCHES['yellow-gold']
+      const centerStoneHex = STONE_SWATCHES[config.stone] || STONE_SWATCHES.diamond
 
-    applySharedMaterial(metalMeshes, materials.metal)
-    applySharedMaterial(accentStoneMeshes, materials.accent)
-    applySharedMaterial(centerStoneMeshes, materials.center)
+      materials.metal?.dispose?.()
+      materials.accent?.dispose?.()
+      materials.center?.dispose?.()
 
-    const activeBasket = BASKET_STYLE_MAP[config.style] || 'classic'
-    Object.entries(basketGroups).forEach(([key, group]) => {
-      if (group) group.visible = key === activeBasket
-    })
+      materials.metal = createMetalMaterial(metalHex)
+      materials.accent = createStoneMaterial('#ffffff', true)
+      materials.center = createStoneMaterial(centerStoneHex, false)
 
-    const sizeScale = clampSizeScale(config.size)
-    productModel.scale.setScalar(baseScale * sizeScale)
-    productModel.updateMatrixWorld(true)
+      applySharedMaterial(metalMeshes, materials.metal)
+      applySharedMaterial(accentStoneMeshes, materials.accent)
+      applySharedMaterial(centerStoneMeshes, materials.center)
 
-    const normalizedBounds = normalizeModelPlacement(productModel)
-    const normalizedCenter = normalizedBounds.getCenter(new THREE.Vector3())
-    const normalizedDistance = Math.max(4.2, getFitDistanceForBounds(camera, normalizedBounds) * 2.1)
+      const activeBasket = BASKET_STYLE_MAP[config.style] || 'classic'
+      Object.entries(basketGroups).forEach(([key, group]) => {
+        if (group) group.visible = key === activeBasket
+      })
 
-    sceneRef.current.focus = {
-      ...sceneRef.current.focus,
-      product: new THREE.Vector3(
-        normalizedCenter.x,
-        normalizedCenter.y,
-        normalizedCenter.z,
-      ),
-      radius: normalizedDistance,
-    }
-  }, [config.material, config.size, config.stone, config.style])
+      const BAND_KEY_MAP = { 'pave-side': 'paveSide' }
+      const activeBandKey = BAND_KEY_MAP[config.band] || config.band || 'solitaire'
+      if (Object.keys(ringGroups).length > 0) {
+        Object.entries(ringGroups).forEach(([key, group]) => {
+          if (group) group.visible = key === activeBandKey
+        })
+      }
 
-  return <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
+      const sizeScale = clampSizeScale(config.size)
+      productModel.scale.setScalar(baseScale * sizeScale)
+      productModel.updateMatrixWorld(true)
+
+      const normalizedBounds = normalizeModelPlacement(productModel)
+      const normalizedCenter = normalizedBounds.getCenter(new THREE.Vector3())
+      const normalizedDistance = Math.max(4.2, getFitDistanceForBounds(camera, normalizedBounds) * 2.1)
+
+      sceneRef.current.focus = {
+        ...sceneRef.current.focus,
+        product: new THREE.Vector3(
+          normalizedCenter.x,
+          normalizedCenter.y,
+          normalizedCenter.z,
+        ),
+        radius: normalizedDistance,
+      }
+
+      setDimmed(false)
+    }, 120)
+
+    return () => clearTimeout(timer)
+  }, [config.material, config.size, config.stone, config.style, config.band])
+
+  return (
+    <div
+      ref={mountRef}
+      style={{
+        width: '100%',
+        height: '100%',
+        opacity: dimmed ? 0.15 : 1,
+        transition: dimmed
+          ? 'opacity 0.12s ease-in'
+          : 'opacity 0.28s ease-out',
+      }}
+    />
+  )
 })
 
 export default PlayCanvasViewer
