@@ -4,7 +4,7 @@ import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3 } from '@
 import { notifications } from '@mantine/notifications'
 import { BottomStepStrip } from './components/BottomStepStrip'
 import { MATERIALS, STONES } from './data/configOptions'
-import { useConfigurator } from './hooks/useConfigurator'
+import { useConfiguratorStore } from './store/configuratorStore'
 import type {
   BandId,
   BottomOptionId,
@@ -17,7 +17,7 @@ import type {
 import type { PlayCanvasViewerHandle } from './components/PlayCanvasViewer'
 
 const PlayCanvasViewer = lazy(() =>
-  import('./components/PlayCanvasViewer').then((module) => ({ default: module.PlayCanvasViewer })),
+  import('./components/PlayCanvasViewer').then((m) => ({ default: m.PlayCanvasViewer })),
 )
 
 const METAL_SWATCH_IMAGES: Record<MaterialId, string> = {
@@ -28,7 +28,7 @@ const METAL_SWATCH_IMAGES: Record<MaterialId, string> = {
 }
 
 function App() {
-  const { config, updateConfig, resetConfig, shareConfig } = useConfigurator()
+  const { config, updateConfig, resetConfig, shareConfig } = useConfiguratorStore()
   const viewerRef = useRef<PlayCanvasViewerHandle | null>(null)
   const [activeSection, setActiveSection] = useState<ConfigurableSectionId>('metal')
 
@@ -43,12 +43,7 @@ function App() {
   )
 
   const showToast = (message: string, color = 'dark') => {
-    notifications.show({
-      message,
-      color,
-      radius: 'xl',
-      autoClose: 2200,
-    })
+    notifications.show({ message, color, radius: 'xl', autoClose: 2200 })
   }
 
   const sections = useMemo<BottomStripSection[]>(
@@ -113,8 +108,8 @@ function App() {
 
   const onShare = async () => {
     try {
-      const shareUrl = await shareConfig()
-      showToast(`Share ready: ${shareUrl.slice(0, 42)}...`, 'stone')
+      const url = await shareConfig()
+      showToast(`Share ready: ${url.slice(0, 42)}...`, 'stone')
     } catch {
       showToast('Unable to share right now. Please try again.', 'rose')
     }
@@ -122,11 +117,7 @@ function App() {
 
   const onScreenshot = () => {
     const image = viewerRef.current?.captureScreenshot()
-    if (!image) {
-      showToast('Screenshot unavailable.', 'rose')
-      return
-    }
-
+    if (!image) { showToast('Screenshot unavailable.', 'rose'); return }
     const link = document.createElement('a')
     link.href = image
     link.download = 'engagement-ring-configurator.png'
@@ -134,37 +125,18 @@ function App() {
     showToast('Screenshot exported successfully.', 'gold')
   }
 
-  const onFullscreen = async () => {
-    await viewerRef.current?.toggleFullscreen()
-  }
+  const onFullscreen = async () => { await viewerRef.current?.toggleFullscreen() }
 
-  const activeSectionConfig = sections.find((section) => section.id === activeSection) ?? sections[0]
+  const activeSectionConfig = sections.find((s) => s.id === activeSection) ?? sections[0]
   const activeSelection = config[activeSectionConfig.key]
 
   const handleOptionSelect = (id: BottomOptionId) => {
+    if (typeof id !== 'string') return
     switch (activeSectionConfig.key) {
-      case 'material':
-        if (typeof id === 'string') {
-          updateConfig('material', id as MaterialId)
-        }
-        break
-      case 'stone':
-        if (typeof id === 'string') {
-          updateConfig('stone', id as StoneId)
-        }
-        break
-      case 'style':
-        if (typeof id === 'string') {
-          updateConfig('style', id as StyleId)
-        }
-        break
-      case 'band':
-        if (typeof id === 'string') {
-          updateConfig('band', id as BandId)
-        }
-        break
-      default:
-        break
+      case 'material': updateConfig('material', id as MaterialId); break
+      case 'stone': updateConfig('stone', id as StoneId); break
+      case 'style': updateConfig('style', id as StyleId); break
+      case 'band': updateConfig('band', id as BandId); break
     }
   }
 
@@ -177,12 +149,7 @@ function App() {
 
         <Stack
           gap={14}
-          style={{
-            position: 'absolute',
-            right: 28,
-            top: '50%',
-            transform: 'translateY(-50%)',
-          }}
+          style={{ position: 'absolute', right: 28, top: '50%', transform: 'translateY(-50%)' }}
         >
           <Tooltip label="Reset design" position="left">
             <ActionIcon onClick={onReset} size="lg" variant="subtle" color="gray">
@@ -212,13 +179,7 @@ function App() {
         </Stack>
 
         <Box
-          style={{
-            position: 'absolute',
-            bottom: 24,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 10,
-          }}
+          style={{ position: 'absolute', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}
         >
           <BottomStepStrip
             sections={sections.map(({ id, label }) => ({ value: id, label }))}
