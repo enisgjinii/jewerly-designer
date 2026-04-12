@@ -1,31 +1,36 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
-import {
-  ActionIcon,
-  Box,
-  Stack,
-  Tooltip,
-} from '@mantine/core'
-import {
-  IconCamera,
-  IconFocus2,
-  IconMaximize,
-  IconRefresh,
-  IconShare3,
-} from '@tabler/icons-react'
+import { ActionIcon, Box, Stack, Tooltip } from '@mantine/core'
+import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { BottomStepStrip } from './components/BottomStepStrip'
-import { useConfigurator } from './hooks/useConfigurator'
 import { MATERIALS, STONES } from './data/configOptions'
+import { useConfigurator } from './hooks/useConfigurator'
+import type {
+  BandId,
+  BottomOptionId,
+  BottomStripSection,
+  ConfigurableSectionId,
+  MaterialId,
+  StoneId,
+  StyleId,
+} from './types/configurator'
+import type { PlayCanvasViewerHandle } from './components/PlayCanvasViewer'
 
 const PlayCanvasViewer = lazy(() =>
   import('./components/PlayCanvasViewer').then((module) => ({ default: module.PlayCanvasViewer })),
 )
 
+const METAL_SWATCH_IMAGES: Record<MaterialId, string> = {
+  'white-gold': '/Metal/Metal%20White%20Gold%20Polished.png',
+  'yellow-gold': '/Metal/Metal%20Gold%20Polished.png',
+  'rose-gold': '/Metal/Metal%20Rose%20Gold%20Polished.png',
+  platinum: '/Metal/Metal%20White%20Gold%20Polished.png',
+}
+
 function App() {
   const { config, updateConfig, resetConfig, shareConfig } = useConfigurator()
-  const viewerRef = useRef(null)
-
-  const [activeSection, setActiveSection] = useState('metal')
+  const viewerRef = useRef<PlayCanvasViewerHandle | null>(null)
+  const [activeSection, setActiveSection] = useState<ConfigurableSectionId>('metal')
 
   const featuredMaterials = useMemo(
     () => MATERIALS.filter((item) => ['white-gold', 'yellow-gold', 'rose-gold'].includes(item.id)),
@@ -37,7 +42,7 @@ function App() {
     [],
   )
 
-  const showToast = (message, color = 'dark') => {
+  const showToast = (message: string, color = 'dark') => {
     notifications.show({
       message,
       color,
@@ -46,7 +51,7 @@ function App() {
     })
   }
 
-  const sections = useMemo(
+  const sections = useMemo<BottomStripSection[]>(
     () => [
       {
         id: 'metal',
@@ -55,12 +60,7 @@ function App() {
         options: featuredMaterials.map((item) => ({
           ...item,
           uiType: 'swatch',
-          swatchImage:
-            item.id === 'white-gold'
-              ? '/Metal/Metal%20White%20Gold%20Polished.png'
-              : item.id === 'yellow-gold'
-                ? '/Metal/Metal%20Gold%20Polished.png'
-                : '/Metal/Metal%20Rose%20Gold%20Polished.png',
+          swatchImage: METAL_SWATCH_IMAGES[item.id],
         })),
       },
       {
@@ -106,6 +106,8 @@ function App() {
 
   const onReset = () => {
     resetConfig()
+    setActiveSection('metal')
+    viewerRef.current?.replayIntro()
     showToast('Configuration reset to atelier defaults.', 'gold')
   }
 
@@ -139,11 +141,38 @@ function App() {
   const activeSectionConfig = sections.find((section) => section.id === activeSection) ?? sections[0]
   const activeSelection = config[activeSectionConfig.key]
 
+  const handleOptionSelect = (id: BottomOptionId) => {
+    switch (activeSectionConfig.key) {
+      case 'material':
+        if (typeof id === 'string') {
+          updateConfig('material', id as MaterialId)
+        }
+        break
+      case 'stone':
+        if (typeof id === 'string') {
+          updateConfig('stone', id as StoneId)
+        }
+        break
+      case 'style':
+        if (typeof id === 'string') {
+          updateConfig('style', id as StyleId)
+        }
+        break
+      case 'band':
+        if (typeof id === 'string') {
+          updateConfig('band', id as BandId)
+        }
+        break
+      default:
+        break
+    }
+  }
+
   return (
     <Box style={{ minHeight: '100vh', background: '#f8f7f4' }}>
       <Box style={{ position: 'relative', height: '100vh', minHeight: 540, background: '#f8f7f4' }}>
         <Suspense fallback={null}>
-          <PlayCanvasViewer ref={viewerRef} config={config} stageVariant="editorial" />
+          <PlayCanvasViewer ref={viewerRef} config={config} />
         </Suspense>
 
         <Stack
@@ -194,10 +223,10 @@ function App() {
           <BottomStepStrip
             sections={sections.map(({ id, label }) => ({ value: id, label }))}
             activeSection={activeSection}
-            onSectionChange={setActiveSection}
+            onSectionChange={(value) => setActiveSection(value as ConfigurableSectionId)}
             options={activeSectionConfig.options}
             selectedId={activeSelection}
-            onSelect={(id) => updateConfig(activeSectionConfig.key, id)}
+            onSelect={handleOptionSelect}
           />
         </Box>
       </Box>

@@ -1,6 +1,10 @@
 import { Box, Paper, Progress, Stack, Text, Title } from '@mantine/core'
 
-export function LoadingScreen({ progress }) {
+interface LoadingScreenProps {
+  progress: number
+}
+
+export function LoadingScreen({ progress }: LoadingScreenProps) {
   return (
     <Box
       style={{

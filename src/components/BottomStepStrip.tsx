@@ -1,6 +1,16 @@
 import { Box, Group, Paper, SegmentedControl, Tooltip, UnstyledButton } from '@mantine/core'
+import type {
+  BasketIconKind,
+  BottomOptionId,
+  BottomStripOption,
+} from '../types/configurator'
 
-function BasketGlyph({ kind, active }) {
+interface BasketGlyphProps {
+  kind?: BasketIconKind
+  active: boolean
+}
+
+function BasketGlyph({ kind = 'classic', active }: BasketGlyphProps) {
   const lineColor = active ? '#6c75ff' : 'rgba(84, 78, 71, 0.72)'
 
   return (
@@ -36,7 +46,13 @@ function BasketGlyph({ kind, active }) {
   )
 }
 
-function OptionTile({ option, isActive, onClick }) {
+interface OptionTileProps {
+  option: BottomStripOption
+  isActive: boolean
+  onClick: () => void
+}
+
+function OptionTile({ option, isActive, onClick }: OptionTileProps) {
   const isSwatch = option.uiType === 'swatch'
   const isBasket = option.uiType === 'basket'
   const isRingSize = option.uiType === 'ring-size'
@@ -66,56 +82,73 @@ function OptionTile({ option, isActive, onClick }) {
         },
       }}
     >
-    <UnstyledButton
-      onClick={onClick}
-      aria-label={option.label}
-      style={{
-        display: 'grid',
-        placeItems: 'center',
-      }}
-    >
-      <Box
+      <UnstyledButton
+        onClick={onClick}
+        aria-label={option.label}
         style={{
-          width: 42,
-          height: 42,
-          borderRadius: '50%',
           display: 'grid',
           placeItems: 'center',
-          border: `2px solid ${isActive ? '#6c75ff' : 'rgba(50,50,50,0.08)'}`,
-          background: isSwatch && option.swatchImage
-            ? `url(${option.swatchImage}) center/cover no-repeat`
-            : isSwatch
-            ? option.swatchBackground ?? `radial-gradient(circle at 30% 26%, rgba(255,255,255,0.92), ${option.color})`
-            : 'rgba(255,255,255,0.28)',
-          backdropFilter: isSwatch ? undefined : 'blur(10px)',
-          WebkitBackdropFilter: isSwatch ? undefined : 'blur(10px)',
-          boxShadow: isActive
-            ? '0 0 0 3px rgba(108,117,255,0.14), 0 10px 26px rgba(31,31,31,0.12)'
-            : '0 8px 22px rgba(31,31,31,0.08)',
-          color: '#4a433c',
-          fontSize: 12,
-          fontWeight: 600,
-          transition: 'all 0.22s ease',
         }}
       >
-        {isBasket ? <BasketGlyph kind={option.iconKind} active={isActive} /> : null}
-        {isRingSize ? (
-          <Box
-            style={{
-              width: `${14 + (option.ringScale ?? 0.5) * 10}px`,
-              height: `${14 + (option.ringScale ?? 0.5) * 10}px`,
-              borderRadius: '50%',
-              border: `1.5px solid ${isActive ? '#6c75ff' : 'rgba(94, 88, 81, 0.45)'}`,
-            }}
-          />
-        ) : null}
-      </Box>
-    </UnstyledButton>
+        <Box
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: '50%',
+            display: 'grid',
+            placeItems: 'center',
+            border: `2px solid ${isActive ? '#6c75ff' : 'rgba(50,50,50,0.08)'}`,
+            background:
+              isSwatch && option.swatchImage
+                ? `url(${option.swatchImage}) center/cover no-repeat`
+                : isSwatch
+                  ? option.swatchBackground ?? `radial-gradient(circle at 30% 26%, rgba(255,255,255,0.92), ${option.color ?? '#ffffff'})`
+                  : 'rgba(255,255,255,0.28)',
+            backdropFilter: isSwatch ? undefined : 'blur(10px)',
+            WebkitBackdropFilter: isSwatch ? undefined : 'blur(10px)',
+            boxShadow: isActive
+              ? '0 0 0 3px rgba(108,117,255,0.14), 0 10px 26px rgba(31,31,31,0.12)'
+              : '0 8px 22px rgba(31,31,31,0.08)',
+            color: '#4a433c',
+            fontSize: 12,
+            fontWeight: 600,
+            transition: 'all 0.22s ease',
+          }}
+        >
+          {isBasket ? <BasketGlyph kind={option.iconKind} active={isActive} /> : null}
+          {isRingSize ? (
+            <Box
+              style={{
+                width: `${14 + (option.ringScale ?? 0.5) * 10}px`,
+                height: `${14 + (option.ringScale ?? 0.5) * 10}px`,
+                borderRadius: '50%',
+                border: `1.5px solid ${isActive ? '#6c75ff' : 'rgba(94, 88, 81, 0.45)'}`,
+              }}
+            />
+          ) : null}
+        </Box>
+      </UnstyledButton>
     </Tooltip>
   )
 }
 
-export function BottomStepStrip({ sections, activeSection, onSectionChange, options, selectedId, onSelect }) {
+interface BottomStepStripProps {
+  sections: Array<{ value: string; label: string }>
+  activeSection: string
+  onSectionChange: (value: string) => void
+  options: BottomStripOption[]
+  selectedId: BottomOptionId
+  onSelect: (value: BottomOptionId) => void
+}
+
+export function BottomStepStrip({
+  sections,
+  activeSection,
+  onSectionChange,
+  options,
+  selectedId,
+  onSelect,
+}: BottomStepStripProps) {
   return (
     <Box
       style={{

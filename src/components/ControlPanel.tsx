@@ -12,14 +12,17 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core'
-import {
-  FINISHES,
-  MATERIALS,
-  STONES,
-  STYLES,
-} from '../data/configOptions'
+import { FINISHES, MATERIALS, STONES, STYLES } from '../data/configOptions'
+import type { Config, ConfigKey, FinishId, MaterialId, StoneId, StyleId } from '../types/configurator'
 
-const SwatchChip = ({ active, label, color, onClick }) => {
+interface SwatchChipProps {
+  active: boolean
+  label: string
+  color: string
+  onClick: () => void
+}
+
+const SwatchChip = ({ active, label, color, onClick }: SwatchChipProps) => {
   return (
     <UnstyledButton
       onClick={onClick}
@@ -49,8 +52,17 @@ const SwatchChip = ({ active, label, color, onClick }) => {
   )
 }
 
-export function ControlPanel({ tab, onTabChange, config, onChange }) {
+interface ControlPanelProps {
+  tab: string | null
+  onTabChange: (value: string | null) => void
+  config: Config
+  onChange: <K extends ConfigKey>(key: K, value: Config[K]) => void
+}
+
+export function ControlPanel({ tab, onTabChange, config, onChange }: ControlPanelProps) {
   const featuredStyles = STYLES.filter((style) => ['classic', 'halo', 'vintage'].includes(style.id))
+  const featuredMaterials = MATERIALS.filter((item) => ['white-gold', 'yellow-gold', 'rose-gold'].includes(item.id))
+  const featuredStones = STONES.filter((item) => ['diamond', 'emerald', 'ruby'].includes(item.id))
 
   return (
     <Card
@@ -76,13 +88,13 @@ export function ControlPanel({ tab, onTabChange, config, onChange }) {
                 Metal
               </Text>
               <Group gap="sm">
-                {MATERIALS.filter((item) => ['silver', 'gold', 'rose-gold'].includes(item.id)).map((item) => (
+                {featuredMaterials.map((item) => (
                   <SwatchChip
                     key={item.id}
                     label={item.label}
                     color={item.color}
                     active={config.material === item.id}
-                    onClick={() => onChange('material', item.id)}
+                    onClick={() => onChange('material', item.id as MaterialId)}
                   />
                 ))}
               </Group>
@@ -92,13 +104,13 @@ export function ControlPanel({ tab, onTabChange, config, onChange }) {
                   Gemstone
                 </Text>
                 <Group gap="sm">
-                  {STONES.filter((item) => ['diamond', 'emerald', 'ruby'].includes(item.id)).map((item) => (
+                  {featuredStones.map((item) => (
                     <SwatchChip
                       key={item.id}
                       label={item.label}
                       color={item.color}
                       active={config.stone === item.id}
-                      onClick={() => onChange('stone', item.id)}
+                      onClick={() => onChange('stone', item.id as StoneId)}
                     />
                   ))}
                 </Group>
@@ -113,7 +125,7 @@ export function ControlPanel({ tab, onTabChange, config, onChange }) {
                 {featuredStyles.map((style) => (
                   <UnstyledButton
                     key={style.id}
-                    onClick={() => onChange('style', style.id)}
+                    onClick={() => onChange('style', style.id as StyleId)}
                     style={{
                       borderRadius: 16,
                       border: `1px solid ${config.style === style.id ? 'rgba(108,117,255,0.38)' : 'rgba(64,55,46,0.14)'}`,
@@ -136,7 +148,11 @@ export function ControlPanel({ tab, onTabChange, config, onChange }) {
               label="Finish"
               value={config.finish}
               data={FINISHES.map((finish) => ({ value: finish.id, label: finish.label }))}
-              onChange={(value) => value && onChange('finish', value)}
+              onChange={(value) => {
+                if (value) {
+                  onChange('finish', value as FinishId)
+                }
+              }}
               searchable={false}
             />
 
@@ -144,7 +160,11 @@ export function ControlPanel({ tab, onTabChange, config, onChange }) {
               label="Style"
               value={config.style}
               data={STYLES.map((style) => ({ value: style.id, label: style.label }))}
-              onChange={(value) => value && onChange('style', value)}
+              onChange={(value) => {
+                if (value) {
+                  onChange('style', value as StyleId)
+                }
+              }}
               searchable={false}
               mt="md"
             />

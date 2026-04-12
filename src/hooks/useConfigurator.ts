@@ -1,43 +1,54 @@
 import { useCallback, useMemo, useState } from 'react'
-import { DEFAULT_CONFIG } from '../data/configOptions'
+import { DEFAULT_CONFIG, normalizeConfig } from '../data/configOptions'
 import { calculatePrice } from '../utils/pricing'
+import type { Config, ConfigKey } from '../types/configurator'
 
-const STORAGE_KEY = 'luxe-jewelry-config-v1'
+const STORAGE_KEY = 'luxe-jewelry-config-v3'
 
-function decodeConfigFromUrl() {
+function decodeConfigFromUrl(): Config | null {
   const query = new URLSearchParams(window.location.search)
   const encoded = query.get('config')
   if (!encoded) return null
 
   try {
-    return JSON.parse(atob(encoded))
+    return normalizeConfig(JSON.parse(atob(encoded)) as Partial<Config>)
+  } catch {
+    return null
+  }
+}
+
+function loadConfigFromStorage(): Config | null {
+  const fromStorage = localStorage.getItem(STORAGE_KEY)
+  if (!fromStorage) return null
+
+  try {
+    return normalizeConfig(JSON.parse(fromStorage) as Partial<Config>)
   } catch {
     return null
   }
 }
 
 export function useConfigurator() {
-  const [config, setConfig] = useState(() => {
-    const fromUrl = decodeConfigFromUrl()
-    if (fromUrl) return { ...DEFAULT_CONFIG, ...fromUrl }
-
-    const fromStorage = localStorage.getItem(STORAGE_KEY)
-    if (!fromStorage) return DEFAULT_CONFIG
-
-    try {
-      return { ...DEFAULT_CONFIG, ...JSON.parse(fromStorage) }
-    } catch {
-      return DEFAULT_CONFIG
-    }
+  const [config, setConfig] = useState<Config>(() => {
+    return decodeConfigFromUrl() ?? loadConfigFromStorage() ?? DEFAULT_CONFIG
   })
 
   const price = useMemo(() => calculatePrice(config), [config])
 
-  const updateConfig = useCallback((key, value) => {
-    setConfig((prev) => ({ ...prev, [key]: value }))
+  const updateConfig = useCallback(<K extends ConfigKey>(key: K, value: Config[K]) => {
+    setConfig((previous) => {
+      if (previous[key] === value) {
+        return previous
+      }
+
+      const next = normalizeConfig({ ...previous, [key]: value })
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
   }, [])
 
   const resetConfig = useCallback(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_CONFIG))
     setConfig(DEFAULT_CONFIG)
   }, [])
 

@@ -5,10 +5,16 @@ import { Notifications } from '@mantine/notifications'
 import '@mantine/core/styles.css'
 import '@mantine/notifications/styles.css'
 import './index.css'
-import App from './App.jsx'
+import App from './App'
 import { luxeTheme } from './theme/luxeTheme'
 
-createRoot(document.getElementById('root')).render(
+const rootElement = document.getElementById('root')
+
+if (!rootElement) {
+  throw new Error('Root element was not found.')
+}
+
+createRoot(rootElement).render(
   <StrictMode>
     <MantineProvider theme={luxeTheme} defaultColorScheme="light">
       <Notifications position="bottom-center" />

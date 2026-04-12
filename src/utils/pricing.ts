@@ -1,8 +1,9 @@
 import { FINISHES, MATERIALS, STONES, STYLES, VARIANTS } from '../data/configOptions'
+import type { Config, PriceBreakdown } from '../types/configurator'
 
-const findById = (items, id) => items.find((item) => item.id === id)
+const findById = <T extends { id: string }>(items: T[], id: string) => items.find((item) => item.id === id)
 
-export function calculatePrice(config) {
+export function calculatePrice(config: Config): PriceBreakdown {
   const variant = findById(VARIANTS, config.variant)
   const material = findById(MATERIALS, config.material)
   const stone = findById(STONES, config.stone)
@@ -32,7 +33,7 @@ export function calculatePrice(config) {
   }
 }
 
-export const formatCurrency = (value) =>
+export const formatCurrency = (value: number) =>
   new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
