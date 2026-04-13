@@ -9,6 +9,7 @@ import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js'
 import type { BandId, Config, MaterialId, StoneId, StyleId } from '../types/configurator'
 
 const MODEL_URL = '/Engagement%20Ring%20Configurator.glb'
+const PEDESTAL_URL = '/pink_stone.glb'
 const HERO_AZIMUTH = 28
 const HERO_ELEVATION = 16
 const STONE_AZIMUTH = 18
@@ -107,10 +108,12 @@ interface SceneState {
   materials: MaterialState
   metalEnvMap: THREE.Texture | null
   gemEnvMap: THREE.Texture | null
+  keyLight: THREE.DirectionalLight | null
 }
 
 interface PlayCanvasViewerProps {
   config: Config
+  showShadows?: boolean
   onLoadingChange?: (loading: boolean) => void
   onLoadingProgress?: (progress: number) => void
   onProgress?: (progress: number) => void
@@ -123,6 +126,7 @@ export interface PlayCanvasViewerHandle {
   focusStone: () => void
   focusProduct: () => void
   replayIntro: () => void
+  startRecording: (options: { format: 'webm' | 'mp4'; quality: number }, onFinish: () => void) => void
 }
 
 // ─── pure helpers ─────────────────────────────────────────────────────────────
@@ -327,7 +331,7 @@ const syncAll = (state: SceneState, config: Config, recenterCamera: boolean) => 
 // ─── component ────────────────────────────────────────────────────────────────
 
 export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasViewerProps>(
-  function PlayCanvasViewer({ config, onLoadingChange, onLoadingProgress, onProgress, onReady }, ref) {
+  function PlayCanvasViewer({ config, showShadows = false, onLoadingChange, onLoadingProgress, onProgress, onReady }, ref) {
     const mountRef = useRef<HTMLDivElement | null>(null)
 
     const latestConfigRef = useRef(config)
@@ -345,7 +349,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       ringGroups: { alliance: null, baguette: null, pave: null, paveSide: null, solitaire: null },
       focus: { product: new THREE.Vector3(), centerStone: new THREE.Vector3(), radius: MIN_FIT_DISTANCE, centerRadius: 1.4 },
       materials: { metal: null, accent: null, center: null },
-      metalEnvMap: null, gemEnvMap: null,
+      metalEnvMap: null, gemEnvMap: null, keyLight: null,
     })
 
     useImperativeHandle(ref, () => ({
@@ -373,6 +377,68 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       replayIntro: () => {
         syncAll(sceneRef.current, latestConfigRef.current, true)
       },
+
+      startRecording: (options: { format: 'webm' | 'mp4'; quality: number }, onFinish: () => void) => {
+        const renderer = sceneRef.current.renderer
+        if (!renderer) { onFinish(); return }
+        
+        const canvas = renderer.domElement as any
+        if (!canvas.captureStream) {
+          console.error("captureStream not supported")
+          onFinish()
+          return
+        }
+
+        const stream = canvas.captureStream(30)
+        
+        const ext = options.format === 'mp4' ? 'mp4' : 'webm'
+        const baseMime = options.format === 'mp4' 
+          ? 'video/mp4; codecs="avc1.42E01E"' 
+          : 'video/webm; codecs=vp9'
+        
+        const recOptions = { mimeType: baseMime, videoBitsPerSecond: options.quality }
+        
+        let recorder: MediaRecorder
+        try {
+          recorder = new MediaRecorder(stream, recOptions)
+        } catch (e) {
+          try {
+             recorder = new MediaRecorder(stream, { mimeType: `video/${ext}`, videoBitsPerSecond: options.quality })
+          } catch(e2) {
+             recorder = new MediaRecorder(stream, { videoBitsPerSecond: options.quality }) 
+          }
+        }
+
+        const chunks: BlobPart[] = []
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data)
+        }
+
+        recorder.onstop = () => {
+          const finalMime = recorder.mimeType || `video/${ext}`
+          const finalExt = finalMime.includes('mp4') ? 'mp4' : 'webm'
+
+          const blob = new Blob(chunks, { type: finalMime })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.style.display = 'none'
+          a.href = url
+          a.download = `jewelry_presentation_${new Date().getTime()}.${finalExt}`
+          document.body.appendChild(a)
+          a.click()
+          setTimeout(() => {
+            URL.revokeObjectURL(url)
+            document.body.removeChild(a)
+          }, 100)
+          onFinish()
+        }
+
+        recorder.start()
+        
+        setTimeout(() => {
+          if (recorder.state === 'recording') recorder.stop()
+        }, 9000)
+      },
     }), [])
 
     // ── scene setup ───────────────────────────────────────────────────────────
@@ -385,7 +451,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       onProgress?.(8)
 
       const scene = new THREE.Scene()
-      scene.background = new THREE.Color('#f7f7f2')
+      scene.background = new THREE.Color('#efdedc') // Dreamy pastel pink background
 
       const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
@@ -436,7 +502,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
 
       const keyLight = new THREE.DirectionalLight('#ffffff', 1.8)
       keyLight.position.set(4.4, 7.2, 6)
-      keyLight.castShadow = true
+      keyLight.castShadow = showShadows
       keyLight.shadow.mapSize.set(2048, 2048)
       keyLight.shadow.camera.near = 0.5
       keyLight.shadow.camera.far = 15
@@ -463,9 +529,38 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
         new THREE.ShadowMaterial({ color: '#2a2a2a', opacity: 0.35, transparent: true }),
       )
       floor.rotation.x = -Math.PI / 2
-      floor.position.y = -0.01
+      floor.position.y = -0.22 // Dropped floor below the pedestal
       floor.receiveShadow = true
       scene.add(floor)
+
+      // ── Pink Stone Pedestal ────────────────────────────────────────────────
+      const pedestalGroup = new THREE.Group()
+      scene.add(pedestalGroup)
+
+      const pedestalMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#e8dad8'), // Warm pink cream
+        roughness: 0.75,
+        metalness: 0.02,
+        clearcoat: 0.1,
+        clearcoatRoughness: 0.8,
+        envMapIntensity: 0.6,
+      })
+
+      new GLTFLoader().load(PEDESTAL_URL, (gltf) => {
+        const pedestal = gltf.scene
+        pedestal.traverse((node) => {
+          if (!isMesh(node)) return
+          node.castShadow = true
+          node.receiveShadow = true
+          node.material = pedestalMat
+        })
+        
+        // Scale and position the rough stone below the floating ring
+        pedestal.scale.setScalar(0.65)
+        pedestal.position.set(0, -0.3, 0)
+        
+        pedestalGroup.add(pedestal)
+      })
 
       const productRoot = new THREE.Group()
       scene.add(productRoot)
@@ -483,7 +578,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
 
       sceneRef.current = {
         ...sceneRef.current,
-        renderer, scene, camera, controls, productRoot, floor, resizeObserver,
+        renderer, scene, camera, controls, productRoot, floor, resizeObserver, keyLight,
       }
 
       setOrbitView(camera, controls, new THREE.Vector3(0, 0.35, 0), 4)
@@ -582,12 +677,18 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
         },
       )
 
-      const renderLoop = () => {
+      const renderLoop = (time: number) => {
         sceneRef.current.animationFrame = requestAnimationFrame(renderLoop)
+        
+        // Elegant floating/hover animation
+        if (sceneRef.current.modelReady) {
+          productRoot.position.y = Math.sin(time * 0.0015) * 0.04
+        }
+        
         controls.update()
         renderer.render(scene, camera)
       }
-      renderLoop()
+      sceneRef.current.animationFrame = requestAnimationFrame(renderLoop)
 
       return () => {
         const s = sceneRef.current
@@ -615,10 +716,17 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
           ringGroups: { alliance: null, baguette: null, pave: null, paveSide: null, solitaire: null },
           focus: { product: new THREE.Vector3(), centerStone: new THREE.Vector3(), radius: MIN_FIT_DISTANCE, centerRadius: 1.4 },
           materials: { metal: null, accent: null, center: null },
-          metalEnvMap: null, gemEnvMap: null,
+          metalEnvMap: null, gemEnvMap: null, keyLight: null,
         }
       }
     }, [onLoadingChange, onLoadingProgress, onProgress, onReady])
+
+    // ── shadow effect ─────────────────────────────────────────────────────────
+    useEffect(() => {
+      if (sceneRef.current.keyLight) {
+        sceneRef.current.keyLight.castShadow = showShadows
+      }
+    }, [showShadows])
 
     // ── config effect ─────────────────────────────────────────────────────────
     useEffect(() => {

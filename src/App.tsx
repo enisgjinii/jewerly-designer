@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
-import { ActionIcon, Box, Stack, Tooltip } from '@mantine/core'
-import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3 } from '@tabler/icons-react'
+import { ActionIcon, Box, Stack, Tooltip, Paper, Modal, Select, Button } from '@mantine/core'
+import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3, IconSun, IconMoon, IconVideo, IconPlayerRecordFilled, IconDiamond } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { BottomStepStrip } from './components/BottomStepStrip'
 import { MATERIALS, STONES } from './data/configOptions'
@@ -31,6 +31,29 @@ function App() {
   const { config, updateConfig, resetConfig, shareConfig } = useConfiguratorStore()
   const viewerRef = useRef<PlayCanvasViewerHandle | null>(null)
   const [activeSection, setActiveSection] = useState<ConfigurableSectionId>('metal')
+  const [showShadows, setShowShadows] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
+  const [videoModalOpen, setVideoModalOpen] = useState(false)
+  const [videoFormat, setVideoFormat] = useState('webm')
+  const [videoQuality, setVideoQuality] = useState('5000000')
+
+  const handleStartRecording = () => {
+    setVideoModalOpen(false)
+    if (isRecording) return
+    setIsRecording(true)
+    viewerRef.current?.startRecording(
+      { format: videoFormat as 'webm' | 'mp4', quality: parseInt(videoQuality) },
+      () => {
+        setIsRecording(false)
+        notifications.show({
+          title: 'Video saved!',
+          message: 'Your 360 presentation video has been downloaded successfully.',
+          color: 'green',
+          icon: <IconVideo size={16} />
+        })
+      }
+    )
+  }
 
   const featuredMaterials = useMemo(
     () => MATERIALS.filter((item) => ['white-gold', 'yellow-gold', 'rose-gold'].includes(item.id)),
@@ -141,42 +164,70 @@ function App() {
   }
 
   return (
-    <Box style={{ minHeight: '100vh', background: '#f8f7f4' }}>
-      <Box style={{ position: 'relative', height: '100vh', minHeight: 540, background: '#f8f7f4' }}>
+    <Box style={{ minHeight: '100vh', background: '#efdedc' }}>
+      <Box style={{ position: 'relative', height: '100vh', minHeight: 540, background: '#efdedc' }}>
         <Suspense fallback={null}>
-          <PlayCanvasViewer ref={viewerRef} config={config} />
+          <PlayCanvasViewer ref={viewerRef} config={config} showShadows={showShadows} />
         </Suspense>
 
-        <Stack
-          gap={14}
-          style={{ position: 'absolute', right: 28, top: '50%', transform: 'translateY(-50%)' }}
+        <Paper
+          radius="xl"
+          p="xs"
+          style={{
+            position: 'absolute',
+            right: 28,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            background: 'rgba(255,255,255,0.12)',
+            backdropFilter: 'blur(24px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            border: '1px solid rgba(255,255,255,0.35)',
+            boxShadow: '0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)',
+          }}
         >
-          <Tooltip label="Reset design" position="left">
-            <ActionIcon onClick={onReset} size="lg" variant="subtle" color="gray">
-              <IconRefresh size={20} stroke={1.7} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Center product" position="left">
-            <ActionIcon onClick={() => viewerRef.current?.focusProduct()} size="lg" variant="subtle" color="gray">
-              <IconFocus2 size={20} stroke={1.7} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Capture screenshot" position="left">
-            <ActionIcon onClick={onScreenshot} size="lg" variant="subtle" color="gray">
-              <IconCamera size={20} stroke={1.7} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Share" position="left">
-            <ActionIcon onClick={onShare} size="lg" variant="subtle" color="gray">
-              <IconShare3 size={20} stroke={1.7} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Fullscreen" position="left">
-            <ActionIcon onClick={onFullscreen} size="lg" variant="subtle" color="gray">
-              <IconMaximize size={20} stroke={1.7} />
-            </ActionIcon>
-          </Tooltip>
-        </Stack>
+          <Stack gap={10}>
+            <Tooltip label="Reset design" position="left">
+              <ActionIcon onClick={onReset} size="lg" variant="subtle" color="gray">
+                <IconRefresh size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Center product" position="left">
+              <ActionIcon onClick={() => viewerRef.current?.focusProduct()} size="lg" variant="subtle" color="gray">
+                <IconFocus2 size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Focus center stone" position="left">
+              <ActionIcon onClick={() => viewerRef.current?.focusStone()} size="lg" variant="subtle" color="gray">
+                <IconDiamond size={20} stroke={1.5} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Capture screenshot" position="left">
+              <ActionIcon onClick={onScreenshot} size="lg" variant="subtle" color="gray">
+                <IconCamera size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label={isRecording ? "Recording video..." : "Record presentation"} position="left">
+              <ActionIcon onClick={() => !isRecording && setVideoModalOpen(true)} size="lg" variant="subtle" color={isRecording ? "red" : "gray"}>
+                {isRecording ? <IconPlayerRecordFilled size={20} className="pulse-anim" /> : <IconVideo size={20} stroke={1.7} />}
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label={showShadows ? 'Disable shadows' : 'Enable shadows'} position="left">
+              <ActionIcon onClick={() => setShowShadows(s => !s)} size="lg" variant="subtle" color="gray">
+                {showShadows ? <IconMoon size={20} stroke={1.7} /> : <IconSun size={20} stroke={1.7} />}
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Share" position="left">
+              <ActionIcon onClick={onShare} size="lg" variant="subtle" color="gray">
+                <IconShare3 size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Fullscreen" position="left">
+              <ActionIcon onClick={onFullscreen} size="lg" variant="subtle" color="gray">
+                <IconMaximize size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
+          </Stack>
+        </Paper>
 
         <Box
           style={{ position: 'absolute', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}
@@ -191,6 +242,34 @@ function App() {
           />
         </Box>
       </Box>
+
+      <Modal opened={videoModalOpen} onClose={() => setVideoModalOpen(false)} title="Export Video Presentation" centered radius="lg" styles={{ title: { fontWeight: 600 } }}>
+        <Stack gap="md">
+          <Select
+            label="Video Format"
+            description="MP4 provides the best compatibility with social media, while WebM is best for web playback."
+            data={[
+              { value: 'webm', label: 'WebM (Better web compression)' },
+              { value: 'mp4', label: 'MP4 (Best compatibility)' },
+            ]}
+            value={videoFormat}
+            onChange={(v) => v && setVideoFormat(v)}
+          />
+          <Select
+            label="Video Quality"
+            data={[
+              { value: '15000000', label: 'High (15 Mbps, Best for 4K)' },
+              { value: '5000000', label: 'Medium (5 Mbps, Balanced)' },
+              { value: '2000000', label: 'Low (2 Mbps, Smallest file)' },
+            ]}
+            value={videoQuality}
+            onChange={(v) => v && setVideoQuality(v)}
+          />
+          <Button onClick={handleStartRecording} fullWidth mt="sm" color="dark" radius="md">
+            Start Recording
+          </Button>
+        </Stack>
+      </Modal>
     </Box>
   )
 }

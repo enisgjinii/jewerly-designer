@@ -17,7 +17,7 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <MantineProvider theme={luxeTheme} defaultColorScheme="light">
-      <Notifications position="bottom-center" />
+      <Notifications position="top-center" />
       <App />
     </MantineProvider>
   </StrictMode>,
