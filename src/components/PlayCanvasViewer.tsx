@@ -13,8 +13,8 @@ const HERO_AZIMUTH = 28
 const HERO_ELEVATION = 16
 const STONE_AZIMUTH = 18
 const STONE_ELEVATION = 20
-const FIT_DISTANCE_MULTIPLIER = 1.72
-const MIN_FIT_DISTANCE = 3.2
+const FIT_DISTANCE_MULTIPLIER = 1.05
+const MIN_FIT_DISTANCE = 1.6
 
 // ─── Exact node names confirmed from GLB hierarchy ────────────────────────────
 // Basket (style) groups — direct children of the "Basket" node
@@ -139,10 +139,10 @@ const clampSizeScale = (size: number) => {
 const updateMetalMaterial = (m: THREE.MeshPhysicalMaterial, hex: string) => {
   m.color.set(hex)
   m.metalness = 1
-  m.roughness = 0.12
-  m.envMapIntensity = 1.35
-  m.clearcoat = 0.65
-  m.clearcoatRoughness = 0.08
+  m.roughness = 0.04
+  m.envMapIntensity = 2.4
+  m.clearcoat = 1.0
+  m.clearcoatRoughness = 0.02
   m.needsUpdate = true
 }
 
@@ -153,14 +153,14 @@ const updateStoneMaterial = (m: THREE.MeshPhysicalMaterial, hex: string, accent:
   m.transmission = accent ? 0 : 1
   m.transparent = !accent
   m.opacity = 1
-  m.ior = 2.42
+  m.ior = 2.5
   m.thickness = accent ? 0 : 1.4
-  m.envMapIntensity = accent ? 1.9 : 1.6
+  m.envMapIntensity = accent ? 2.8 : 2.4
   m.clearcoat = 1
   m.clearcoatRoughness = 0
   m.attenuationDistance = accent ? Infinity : 1.2
   m.attenuationColor.set('#ffffff')
-  m.specularIntensity = 1
+  m.specularIntensity = 2.5
   m.specularColor.set('#ffffff')
   m.needsUpdate = true
 }
@@ -393,7 +393,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.0
       renderer.shadowMap.enabled = true
-      renderer.shadowMap.type = THREE.PCFShadowMap
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
 
       const pmremGenerator = new THREE.PMREMGenerator(renderer)
@@ -437,11 +437,13 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       const keyLight = new THREE.DirectionalLight('#ffffff', 1.8)
       keyLight.position.set(4.4, 7.2, 6)
       keyLight.castShadow = true
-      keyLight.shadow.mapSize.set(1536, 1536)
+      keyLight.shadow.mapSize.set(2048, 2048)
       keyLight.shadow.camera.near = 0.5
-      keyLight.shadow.camera.far = 30
-      keyLight.shadow.camera.left = -6; keyLight.shadow.camera.right = 6
-      keyLight.shadow.camera.top = 6; keyLight.shadow.camera.bottom = -6
+      keyLight.shadow.camera.far = 15
+      keyLight.shadow.camera.left = -5; keyLight.shadow.camera.right = 5
+      keyLight.shadow.camera.top = 5; keyLight.shadow.camera.bottom = -5
+      keyLight.shadow.bias = -0.0005
+      keyLight.shadow.radius = 4
       scene.add(keyLight)
 
       const rimLight = new THREE.DirectionalLight('#fff6ea', 0.5)
@@ -458,7 +460,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
 
       const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(20, 20),
-        new THREE.ShadowMaterial({ color: '#000000', opacity: 0.18 }),
+        new THREE.ShadowMaterial({ color: '#2a2a2a', opacity: 0.35, transparent: true }),
       )
       floor.rotation.x = -Math.PI / 2
       floor.position.y = -0.01
@@ -540,7 +542,7 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
           const rawBounds = computeVisibleBounds(model)
           const rawSize   = rawBounds.getSize(new THREE.Vector3())
           const rawCenter = rawBounds.getCenter(new THREE.Vector3())
-          const baseScale = 0.92 / Math.max(rawSize.x, rawSize.y, rawSize.z || 1)
+          const baseScale = 2.0 / Math.max(rawSize.x, rawSize.y, rawSize.z || 1)
           model.scale.setScalar(baseScale)
           model.position.sub(rawCenter.multiplyScalar(baseScale))
 
@@ -622,7 +624,26 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
     useEffect(() => {
       const recenter = prevConfigRef.current.size !== config.size
       prevConfigRef.current = config
-      syncAll(sceneRef.current, config, recenter)
+
+      const canvas = mountRef.current?.querySelector('canvas')
+      if (canvas) {
+        // Instantly drop opacity and add blur
+        canvas.style.transition = 'none'
+        canvas.style.opacity = '0.3'
+        canvas.style.filter = 'blur(8px)'
+
+        // Wait one frame to apply the CSS tweak, then sync 3D model and transition back
+        requestAnimationFrame(() => {
+          syncAll(sceneRef.current, config, recenter)
+          requestAnimationFrame(() => {
+            canvas.style.transition = 'opacity 0.35s ease-out, filter 0.35s ease-out'
+            canvas.style.opacity = '1'
+            canvas.style.filter = 'blur(0px)'
+          })
+        })
+      } else {
+        syncAll(sceneRef.current, config, recenter)
+      }
     }, [config])
 
     return <div ref={mountRef} className="viewer-root" />
