@@ -451,10 +451,11 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       onProgress?.(8)
 
       const scene = new THREE.Scene()
-      scene.background = new THREE.Color('#efdedc') // Dreamy pastel pink background
 
       const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
+      // Transparent canvas so app-level CSS background (including gradients) shows through.
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+      renderer.setClearColor(0x000000, 0)
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.0

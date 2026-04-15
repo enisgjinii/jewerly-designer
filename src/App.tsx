@@ -1,8 +1,10 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { ActionIcon, Box, Stack, Tooltip, Paper, Modal, Select, Button } from '@mantine/core'
-import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3, IconSun, IconMoon, IconVideo, IconPlayerRecordFilled, IconDiamond } from '@tabler/icons-react'
+import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3, IconSun, IconMoon, IconVideo, IconPlayerRecordFilled, IconDiamond, IconHandClick, IconPalette } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { BottomStepStrip } from './components/BottomStepStrip'
+import { TryOnLanding } from './components/TryOnLanding'
+import { TryOnQrModal } from './components/TryOnQrModal'
 import { MATERIALS, STONES } from './data/configOptions'
 import { useConfiguratorStore } from './store/configuratorStore'
 import type {
@@ -27,6 +29,35 @@ const METAL_SWATCH_IMAGES: Record<MaterialId, string> = {
   platinum: '/Metal/Metal%20White%20Gold%20Polished.png',
 }
 
+const ACTION_BAR_STYLE = {
+  position: 'absolute',
+  right: 28,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  background: 'rgba(255,255,255,0.12)',
+  backdropFilter: 'blur(24px) saturate(180%)',
+  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+  border: '1px solid rgba(255,255,255,0.35)',
+  boxShadow: '0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)',
+} as const
+
+const BOTTOM_STRIP_CONTAINER_STYLE = {
+  position: 'absolute',
+  bottom: 24,
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: 10,
+} as const
+
+type BackgroundId = 'atelier' | 'porcelain' | 'midnight' | 'studio'
+
+const BACKGROUNDS: Array<{ value: BackgroundId; label: string; css: string }> = [
+  { value: 'atelier', label: 'Atelier', css: '#efdedc' },
+  { value: 'porcelain', label: 'Porcelain', css: 'linear-gradient(180deg, #f7f7fb 0%, #e9e7f0 100%)' },
+  { value: 'midnight', label: 'Midnight', css: 'radial-gradient(circle at 25% 12%, rgba(255,255,255,0.10), transparent 40%), linear-gradient(180deg, #15161b 0%, #0c0d10 100%)' },
+  { value: 'studio', label: 'Studio', css: 'radial-gradient(circle at 20% 12%, rgba(255,255,255,0.55), transparent 42%), linear-gradient(180deg, #ebe3dc 0%, #ddd4ce 100%)' },
+]
+
 function App() {
   const { config, updateConfig, resetConfig, shareConfig } = useConfiguratorStore()
   const viewerRef = useRef<PlayCanvasViewerHandle | null>(null)
@@ -36,8 +67,15 @@ function App() {
   const [videoModalOpen, setVideoModalOpen] = useState(false)
   const [videoFormat, setVideoFormat] = useState('webm')
   const [videoQuality, setVideoQuality] = useState('5000000')
+  const [tryOnModalOpen, setTryOnModalOpen] = useState(false)
+  const [backgroundId, setBackgroundId] = useState<BackgroundId>('atelier')
+  const [backgroundModalOpen, setBackgroundModalOpen] = useState(false)
 
-  const handleStartRecording = () => {
+  const showToast = useCallback((message: string, color = 'dark') => {
+    notifications.show({ message, color, radius: 'xl', autoClose: 2200 })
+  }, [])
+
+  const handleStartRecording = useCallback(() => {
     setVideoModalOpen(false)
     if (isRecording) return
     setIsRecording(true)
@@ -53,7 +91,7 @@ function App() {
         })
       }
     )
-  }
+  }, [isRecording, videoFormat, videoQuality])
 
   const featuredMaterials = useMemo(
     () => MATERIALS.filter((item) => ['white-gold', 'yellow-gold', 'rose-gold'].includes(item.id)),
@@ -64,10 +102,6 @@ function App() {
     () => STONES.filter((item) => ['diamond', 'emerald', 'ruby'].includes(item.id)),
     [],
   )
-
-  const showToast = (message: string, color = 'dark') => {
-    notifications.show({ message, color, radius: 'xl', autoClose: 2200 })
-  }
 
   const sections = useMemo<BottomStripSection[]>(
     () => [
@@ -122,23 +156,23 @@ function App() {
     [featuredMaterials, featuredStones],
   )
 
-  const onReset = () => {
+  const onReset = useCallback(() => {
     resetConfig()
     setActiveSection('metal')
     viewerRef.current?.replayIntro()
     showToast('Configuration reset to atelier defaults.', 'gold')
-  }
+  }, [resetConfig, showToast])
 
-  const onShare = async () => {
+  const onShare = useCallback(async () => {
     try {
       const url = await shareConfig()
       showToast(`Share ready: ${url.slice(0, 42)}...`, 'stone')
     } catch {
       showToast('Unable to share right now. Please try again.', 'rose')
     }
-  }
+  }, [shareConfig, showToast])
 
-  const onScreenshot = () => {
+  const onScreenshot = useCallback(() => {
     const image = viewerRef.current?.captureScreenshot()
     if (!image) { showToast('Screenshot unavailable.', 'rose'); return }
     const link = document.createElement('a')
@@ -146,14 +180,28 @@ function App() {
     link.download = 'engagement-ring-configurator.png'
     link.click()
     showToast('Screenshot exported successfully.', 'gold')
-  }
+  }, [showToast])
 
-  const onFullscreen = async () => { await viewerRef.current?.toggleFullscreen() }
+  const onFullscreen = useCallback(async () => { await viewerRef.current?.toggleFullscreen() }, [])
 
-  const activeSectionConfig = sections.find((s) => s.id === activeSection) ?? sections[0]
-  const activeSelection = config[activeSectionConfig.key]
+  const onSectionChange = useCallback((value: string) => {
+    setActiveSection(value as ConfigurableSectionId)
+  }, [])
 
-  const handleOptionSelect = (id: BottomOptionId) => {
+  const onFocusProduct = useCallback(() => viewerRef.current?.focusProduct(), [])
+  const onFocusStone = useCallback(() => viewerRef.current?.focusStone(), [])
+  const onOpenRecordingModal = useCallback(() => {
+    if (!isRecording) setVideoModalOpen(true)
+  }, [isRecording])
+  const onToggleShadows = useCallback(() => setShowShadows(s => !s), [])
+
+  const activeSectionConfig = useMemo(
+    () => sections.find((s) => s.id === activeSection) ?? sections[0],
+    [activeSection, sections],
+  )
+  const activeSelection = useMemo(() => config[activeSectionConfig.key], [activeSectionConfig.key, config])
+
+  const handleOptionSelect = useCallback((id: BottomOptionId) => {
     if (typeof id !== 'string') return
     switch (activeSectionConfig.key) {
       case 'material': updateConfig('material', id as MaterialId); break
@@ -161,43 +209,56 @@ function App() {
       case 'style': updateConfig('style', id as StyleId); break
       case 'band': updateConfig('band', id as BandId); break
     }
+  }, [activeSectionConfig.key, updateConfig])
+
+  const stripSections = useMemo(
+    () => sections.map(({ id, label }) => ({ value: id, label })),
+    [sections],
+  )
+
+  const isTryOnRoute = typeof window !== 'undefined' && window.location.pathname === '/tryon'
+  if (isTryOnRoute) {
+    return <TryOnLanding />
   }
 
+  const activeBackground = BACKGROUNDS.find((b) => b.value === backgroundId) ?? BACKGROUNDS[0]
+
   return (
-    <Box style={{ minHeight: '100vh', background: '#efdedc' }}>
-      <Box style={{ position: 'relative', height: '100vh', minHeight: 540, background: '#efdedc' }}>
+    <Box style={{ minHeight: '100vh', background: activeBackground.css }}>
+      <Box style={{ position: 'relative', height: '100vh', minHeight: 540, background: activeBackground.css }}>
         <Suspense fallback={null}>
           <PlayCanvasViewer ref={viewerRef} config={config} showShadows={showShadows} />
         </Suspense>
 
         <Paper
+          className="action-bar"
           radius="xl"
           p="xs"
-          style={{
-            position: 'absolute',
-            right: 28,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            background: 'rgba(255,255,255,0.12)',
-            backdropFilter: 'blur(24px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-            border: '1px solid rgba(255,255,255,0.35)',
-            boxShadow: '0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)',
-          }}
+          style={ACTION_BAR_STYLE}
         >
-          <Stack gap={10}>
+          <Stack gap={10} className="action-stack">
             <Tooltip label="Reset design" position="left">
               <ActionIcon onClick={onReset} size="lg" variant="subtle" color="gray">
                 <IconRefresh size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
+            <Tooltip label="Background" position="left">
+              <ActionIcon onClick={() => setBackgroundModalOpen(true)} size="lg" variant="subtle" color="gray">
+                <IconPalette size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Try on in AR" position="left">
+              <ActionIcon onClick={() => setTryOnModalOpen(true)} size="lg" variant="subtle" color="gray">
+                <IconHandClick size={20} stroke={1.7} />
+              </ActionIcon>
+            </Tooltip>
             <Tooltip label="Center product" position="left">
-              <ActionIcon onClick={() => viewerRef.current?.focusProduct()} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onFocusProduct} size="lg" variant="subtle" color="gray">
                 <IconFocus2 size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Focus center stone" position="left">
-              <ActionIcon onClick={() => viewerRef.current?.focusStone()} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onFocusStone} size="lg" variant="subtle" color="gray">
                 <IconDiamond size={20} stroke={1.5} />
               </ActionIcon>
             </Tooltip>
@@ -207,12 +268,12 @@ function App() {
               </ActionIcon>
             </Tooltip>
             <Tooltip label={isRecording ? "Recording video..." : "Record presentation"} position="left">
-              <ActionIcon onClick={() => !isRecording && setVideoModalOpen(true)} size="lg" variant="subtle" color={isRecording ? "red" : "gray"}>
+              <ActionIcon onClick={onOpenRecordingModal} size="lg" variant="subtle" color={isRecording ? "red" : "gray"}>
                 {isRecording ? <IconPlayerRecordFilled size={20} className="pulse-anim" /> : <IconVideo size={20} stroke={1.7} />}
               </ActionIcon>
             </Tooltip>
             <Tooltip label={showShadows ? 'Disable shadows' : 'Enable shadows'} position="left">
-              <ActionIcon onClick={() => setShowShadows(s => !s)} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onToggleShadows} size="lg" variant="subtle" color="gray">
                 {showShadows ? <IconMoon size={20} stroke={1.7} /> : <IconSun size={20} stroke={1.7} />}
               </ActionIcon>
             </Tooltip>
@@ -230,18 +291,45 @@ function App() {
         </Paper>
 
         <Box
-          style={{ position: 'absolute', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}
+          className="bottom-strip-container"
+          style={BOTTOM_STRIP_CONTAINER_STYLE}
         >
           <BottomStepStrip
-            sections={sections.map(({ id, label }) => ({ value: id, label }))}
+            sections={stripSections}
             activeSection={activeSection}
-            onSectionChange={(value) => setActiveSection(value as ConfigurableSectionId)}
+            onSectionChange={onSectionChange}
             options={activeSectionConfig.options}
             selectedId={activeSelection}
             onSelect={handleOptionSelect}
           />
         </Box>
       </Box>
+
+      <TryOnQrModal opened={tryOnModalOpen} onClose={() => setTryOnModalOpen(false)} config={config} />
+
+      <Modal
+        opened={backgroundModalOpen}
+        onClose={() => setBackgroundModalOpen(false)}
+        title="Background"
+        centered
+        radius="lg"
+        styles={{ title: { fontWeight: 600 } }}
+      >
+        <Stack gap="md">
+          <Select
+            label="Choose background"
+            data={BACKGROUNDS.map((b) => ({ value: b.value, label: b.label }))}
+            value={backgroundId}
+            onChange={(v) => v && setBackgroundId(v as BackgroundId)}
+          />
+          <Paper radius="lg" p="md" style={{ background: activeBackground.css, border: '1px solid rgba(0,0,0,0.06)' }}>
+            <Box style={{ height: 72 }} />
+          </Paper>
+          <Button onClick={() => setBackgroundModalOpen(false)} fullWidth color="dark" radius="md">
+            Done
+          </Button>
+        </Stack>
+      </Modal>
 
       <Modal opened={videoModalOpen} onClose={() => setVideoModalOpen(false)} title="Export Video Presentation" centered radius="lg" styles={{ title: { fontWeight: 600 } }}>
         <Stack gap="md">

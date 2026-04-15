@@ -46,3 +46,69 @@ a {
   animation: pulse-anim-kf 1.5s ease-in-out infinite;
   color: #fa5252;
 }
+
+/* Responsive Overrides */
+@media (max-width: 768px) {
+  .action-bar {
+    right: 50% !important;
+    top: 16px !important;
+    transform: translateX(50%) !important;
+    width: max-content;
+    z-index: 20;
+  }
+  
+  .action-stack {
+    flex-direction: row !important;
+    gap: 4px !important;
+  }
+
+  .bottom-strip-container {
+    width: 95vw !important;
+    max-width: 100% !important;
+    bottom: 16px !important;
+  }
+  
+  .bottom-strip-group {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    padding-bottom: 8px !important;
+    /* hide scrollbar */
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  .bottom-strip-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bottom-segment-container {
+    overflow-x: auto !important;
+    width: 100% !important;
+    /* hide scrollbar */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .bottom-segment-container::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Reduce expensive blur on low-power / preference */
+@media (prefers-reduced-transparency: reduce) {
+  .action-bar,
+  .bottom-strip-container .mantine-Paper-root,
+  .bottom-segment-container {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .action-bar,
+  .bottom-strip-container .mantine-Paper-root,
+  .bottom-segment-container {
+    backdrop-filter: blur(14px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+  }
+}
