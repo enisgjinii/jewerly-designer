@@ -10,7 +10,7 @@ import type { BandId, Config, MaterialId, StoneId, StyleId } from '../types/conf
 
 const MODEL_URL = '/Engagement%20Ring%20Configurator.glb'
 const PEDESTAL_URL = '/pink_stone.glb'
-const HERO_AZIMUTH = 28
+const HERO_AZIMUTH = 0
 const HERO_ELEVATION = 16
 const STONE_AZIMUTH = 18
 const STONE_ELEVATION = 20
@@ -212,9 +212,23 @@ const setOrbitView = (
   controls.update()
 }
 
+const retargetOrbit = (
+  camera: THREE.PerspectiveCamera,
+  controls: OrbitControls,
+  nextTarget: THREE.Vector3,
+) => {
+  const delta = new THREE.Vector3().subVectors(nextTarget, controls.target)
+  camera.position.add(delta)
+  controls.target.copy(nextTarget)
+  controls.update()
+}
+
 const getFitDistance = (camera: THREE.PerspectiveCamera, bounds: THREE.Box3) => {
   const sphere = bounds.getBoundingSphere(new THREE.Sphere())
-  return (sphere.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) * 1.08
+  const vFov = THREE.MathUtils.degToRad(camera.fov)
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect, 0.001))
+  const limitingHalfFov = Math.min(vFov / 2, hFov / 2)
+  return (sphere.radius / Math.sin(limitingHalfFov)) * 1.08
 }
 
 const centerModel = (model: THREE.Object3D) => {
@@ -325,6 +339,10 @@ const syncAll = (state: SceneState, config: Config, recenterCamera: boolean) => 
 
   if (recenterCamera) {
     setOrbitView(state.camera, state.controls, state.focus.product, state.focus.radius)
+  } else {
+    // Keep the latest active model centered after style/band/stone swaps
+    // while preserving the user's current orbit angle and zoom distance.
+    retargetOrbit(state.camera, state.controls, state.focus.product)
   }
 }
 
@@ -569,9 +587,14 @@ export const PlayCanvasViewer = forwardRef<PlayCanvasViewerHandle, PlayCanvasVie
       const resize = () => {
         const w = mount.clientWidth || 1
         const h = mount.clientHeight || 1
-        renderer.setSize(w, h, false)
+        renderer.setSize(w, h)
         camera.aspect = w / h
         camera.updateProjectionMatrix()
+
+        // Keep framing correct across device sizes/orientation changes.
+        if (sceneRef.current.modelReady) {
+          syncAll(sceneRef.current, latestConfigRef.current, true)
+        }
       }
       resize()
       const resizeObserver = new ResizeObserver(resize)

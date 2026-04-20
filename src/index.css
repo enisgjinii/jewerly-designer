@@ -50,9 +50,7 @@ a {
 /* Responsive Overrides */
 @media (max-width: 768px) {
   .action-bar {
-    right: 50% !important;
-    top: 16px !important;
-    transform: translateX(50%) !important;
+    /* App.tsx sets fixed positioning on mobile. These are just visual tweaks. */
     width: max-content;
     z-index: 20;
   }
@@ -63,9 +61,7 @@ a {
   }
 
   .bottom-strip-container {
-    width: 95vw !important;
     max-width: 100% !important;
-    bottom: 16px !important;
   }
   
   .bottom-strip-group {
@@ -90,6 +86,24 @@ a {
   }
   .bottom-segment-container::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .action-stack {
+    gap: 2px !important;
+  }
+
+  /* Tighten segmented control labels so they don't overflow */
+  .bottom-segment-container .mantine-SegmentedControl-label {
+    padding-inline: 12px !important;
+  }
+}
+
+/* Landscape phones / short viewports: reduce vertical footprint */
+@media (max-height: 560px) and (max-width: 900px) {
+  .bottom-strip-group {
+    padding-bottom: 4px !important;
   }
 }
 

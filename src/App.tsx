@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { ActionIcon, Box, Stack, Tooltip, Paper, Modal, Select, Button } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { IconCamera, IconFocus2, IconMaximize, IconRefresh, IconShare3, IconSun, IconMoon, IconVideo, IconPlayerRecordFilled, IconDiamond, IconHandClick, IconPalette } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { BottomStepStrip } from './components/BottomStepStrip'
@@ -30,10 +31,6 @@ const METAL_SWATCH_IMAGES: Record<MaterialId, string> = {
 }
 
 const ACTION_BAR_STYLE = {
-  position: 'absolute',
-  right: 28,
-  top: '50%',
-  transform: 'translateY(-50%)',
   background: 'rgba(255,255,255,0.12)',
   backdropFilter: 'blur(24px) saturate(180%)',
   WebkitBackdropFilter: 'blur(24px) saturate(180%)',
@@ -42,10 +39,6 @@ const ACTION_BAR_STYLE = {
 } as const
 
 const BOTTOM_STRIP_CONTAINER_STYLE = {
-  position: 'absolute',
-  bottom: 24,
-  left: '50%',
-  transform: 'translateX(-50%)',
   zIndex: 10,
 } as const
 
@@ -70,6 +63,10 @@ function App() {
   const [tryOnModalOpen, setTryOnModalOpen] = useState(false)
   const [backgroundId, setBackgroundId] = useState<BackgroundId>('atelier')
   const [backgroundModalOpen, setBackgroundModalOpen] = useState(false)
+
+  const isTabletOrSmaller = useMediaQuery('(max-width: 768px)')
+  const isPhone = useMediaQuery('(max-width: 480px)')
+  const isShortViewport = useMediaQuery('(max-height: 560px)')
 
   const showToast = useCallback((message: string, color = 'dark') => {
     notifications.show({ message, color, radius: 'xl', autoClose: 2200 })
@@ -223,6 +220,53 @@ function App() {
 
   const activeBackground = BACKGROUNDS.find((b) => b.value === backgroundId) ?? BACKGROUNDS[0]
 
+  const actionIconSize = isPhone ? 'md' : 'lg'
+  const actionGap = isPhone ? 6 : 10
+
+  const actionBarStyle = useMemo(() => {
+    if (isTabletOrSmaller) {
+      return {
+        ...ACTION_BAR_STYLE,
+        position: 'fixed',
+        left: '50%',
+        top: isShortViewport ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))',
+        transform: 'translateX(-50%)',
+        zIndex: 20,
+      } as const
+    }
+
+    return {
+      ...ACTION_BAR_STYLE,
+      position: 'absolute',
+      right: 28,
+      top: '50%',
+      transform: 'translateY(-50%)',
+    } as const
+  }, [isShortViewport, isTabletOrSmaller])
+
+  const bottomStripContainerStyle = useMemo(() => {
+    const safeBottom = 'env(safe-area-inset-bottom)'
+
+    if (isTabletOrSmaller) {
+      return {
+        ...BOTTOM_STRIP_CONTAINER_STYLE,
+        position: 'fixed',
+        left: '50%',
+        bottom: isShortViewport ? `calc(8px + ${safeBottom})` : `calc(12px + ${safeBottom})`,
+        transform: 'translateX(-50%)',
+        width: 'min(980px, calc(100vw - 20px))',
+      } as const
+    }
+
+    return {
+      ...BOTTOM_STRIP_CONTAINER_STYLE,
+      position: 'absolute',
+      bottom: 24,
+      left: '50%',
+      transform: 'translateX(-50%)',
+    } as const
+  }, [isShortViewport, isTabletOrSmaller])
+
   return (
     <Box style={{ minHeight: '100vh', background: activeBackground.css }}>
       <Box style={{ position: 'relative', height: '100vh', minHeight: 540, background: activeBackground.css }}>
@@ -234,56 +278,56 @@ function App() {
           className="action-bar"
           radius="xl"
           p="xs"
-          style={ACTION_BAR_STYLE}
+          style={actionBarStyle}
         >
-          <Stack gap={10} className="action-stack">
+          <Stack gap={actionGap} className="action-stack">
             <Tooltip label="Reset design" position="left">
-              <ActionIcon onClick={onReset} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onReset} size={actionIconSize} variant="subtle" color="gray">
                 <IconRefresh size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Background" position="left">
-              <ActionIcon onClick={() => setBackgroundModalOpen(true)} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={() => setBackgroundModalOpen(true)} size={actionIconSize} variant="subtle" color="gray">
                 <IconPalette size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Try on in AR" position="left">
-              <ActionIcon onClick={() => setTryOnModalOpen(true)} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={() => setTryOnModalOpen(true)} size={actionIconSize} variant="subtle" color="gray">
                 <IconHandClick size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Center product" position="left">
-              <ActionIcon onClick={onFocusProduct} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onFocusProduct} size={actionIconSize} variant="subtle" color="gray">
                 <IconFocus2 size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Focus center stone" position="left">
-              <ActionIcon onClick={onFocusStone} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onFocusStone} size={actionIconSize} variant="subtle" color="gray">
                 <IconDiamond size={20} stroke={1.5} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Capture screenshot" position="left">
-              <ActionIcon onClick={onScreenshot} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onScreenshot} size={actionIconSize} variant="subtle" color="gray">
                 <IconCamera size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label={isRecording ? "Recording video..." : "Record presentation"} position="left">
-              <ActionIcon onClick={onOpenRecordingModal} size="lg" variant="subtle" color={isRecording ? "red" : "gray"}>
+              <ActionIcon onClick={onOpenRecordingModal} size={actionIconSize} variant="subtle" color={isRecording ? "red" : "gray"}>
                 {isRecording ? <IconPlayerRecordFilled size={20} className="pulse-anim" /> : <IconVideo size={20} stroke={1.7} />}
               </ActionIcon>
             </Tooltip>
             <Tooltip label={showShadows ? 'Disable shadows' : 'Enable shadows'} position="left">
-              <ActionIcon onClick={onToggleShadows} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onToggleShadows} size={actionIconSize} variant="subtle" color="gray">
                 {showShadows ? <IconMoon size={20} stroke={1.7} /> : <IconSun size={20} stroke={1.7} />}
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Share" position="left">
-              <ActionIcon onClick={onShare} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onShare} size={actionIconSize} variant="subtle" color="gray">
                 <IconShare3 size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Fullscreen" position="left">
-              <ActionIcon onClick={onFullscreen} size="lg" variant="subtle" color="gray">
+              <ActionIcon onClick={onFullscreen} size={actionIconSize} variant="subtle" color="gray">
                 <IconMaximize size={20} stroke={1.7} />
               </ActionIcon>
             </Tooltip>
@@ -292,7 +336,7 @@ function App() {
 
         <Box
           className="bottom-strip-container"
-          style={BOTTOM_STRIP_CONTAINER_STYLE}
+          style={bottomStripContainerStyle}
         >
           <BottomStepStrip
             sections={stripSections}
